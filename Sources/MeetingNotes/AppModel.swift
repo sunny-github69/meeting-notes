@@ -323,9 +323,18 @@ final class AppModel: ObservableObject {
     }
 
     func copyNotes(_ meeting: Meeting) {
+        copyToClipboard(meeting) { $0 }
+    }
+
+    /// Copies the Slack-ready minutes, or the whole file when there are none (older notes, transcript only).
+    func copyMinutes(_ meeting: Meeting) {
+        copyToClipboard(meeting) { Self.minutes(in: $0) ?? $0 }
+    }
+
+    private func copyToClipboard(_ meeting: Meeting, _ pick: (String) -> String) {
         guard let text = try? String(contentsOf: meeting.file, encoding: .utf8) else { return }
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+        NSPasteboard.general.setString(pick(text), forType: .string)
     }
 
     private func move(_ meeting: Meeting, to title: String) throws -> Meeting? {
@@ -368,6 +377,20 @@ final class AppModel: ObservableObject {
             .filter { $0.hasPrefix("- ") || $0.hasPrefix("* ") }
             .prefix(limit)
             .map { String($0.dropFirst(2)) }
+    }
+
+    /// The text of the code block under "## Minutes" in notes.md, if there is one.
+    private static func minutes(in notes: String) -> String? {
+        guard let heading = notes.range(of: "\n## Minutes") else { return nil }
+        let section = notes[heading.upperBound...]
+        let end = section.range(of: "\n## ")?.lowerBound ?? section.endIndex
+        guard let open = section[..<end].range(of: "```") else { return nil }
+        let afterOpen = section[open.upperBound..<end]
+        guard let lineEnd = afterOpen.firstIndex(of: "\n") else { return nil }
+        let body = afterOpen[afterOpen.index(after: lineEnd)...]
+        let close = body.range(of: "\n```")?.lowerBound ?? body.endIndex
+        let text = body[..<close].trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
     }
 
     /// The model named in the hidden "<!-- notes-model: … -->" tag at the end of notes.md.
