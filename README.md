@@ -3,7 +3,7 @@
 # MeetingNotes
 
 A free, open-source, lightweight macOS menu-bar app that records online meetings **locally** (Zoom,
-Google Meet and Microsoft Teams) and turns them into a short summary plus long, detailed notes, using
+Google Meet and Microsoft Teams) and turns them into a short summary plus Slack-ready minutes of meeting (MOM), using
 your own Claude, OpenAI, Gemini or Mistral API key, or completely free and offline with Ollama.
 
 No bot joins the call and the audio stays on your Mac. Recording laws differ by country and company;
@@ -92,7 +92,7 @@ Each meeting gets a folder in `~/Documents/MeetingNotes/<date time> · <title>/`
 
 `notes.md`
 
-```markdown
+````markdown
 ## Summary
 - Login bug fix is merged; one edge case with expired sessions remains.
 - Release stays on Thursday if QA signs off by Wednesday evening.
@@ -107,13 +107,18 @@ Each meeting gets a folder in `~/Documents/MeetingNotes/<date time> · <title>/`
 ## Open questions
 - Who owns the rollback plan if sign-off slips?
 
-## Detailed notes
-### Login bug
-Sam confirmed the fix is merged. QA reproduced one more case where an expired session ...
-
-### Release plan
-Jordan asked whether Thursday is still realistic ...
+## Minutes
+```text
+MOM of Release plan sync
+Login bug
+• Sam Lee: fix merged; QA found one more edge case with expired sessions
+    ◦ Fix by Wednesday (Sam Lee)
+Release plan
+• Jordan Diaz: asked whether Thursday is still realistic
+    ◦ Resolution: ship Thursday if QA signs off by Wednesday evening
+    ◦ Open: who owns the rollback plan if sign-off slips
 ```
+````
 
 ## How it works
 
@@ -158,7 +163,7 @@ Jordan asked whether Thursday is still realistic ...
    line is `Not recognised`. Lines are sorted by time and consecutive lines by the same person merged.
 6. **Write notes.** The transcript, the speaker list, the names seen on screen and a fixed instruction
    prompt go to the AI provider you picked. Where the conversation makes it obvious ("Thanks, Sam"),
-   the AI may mark a `Not recognised` speaker as "likely Sam", but it is told not to guess otherwise. It returns the Summary, Decisions, Action items, Open questions and Detailed
+   the AI may mark a `Not recognised` speaker as "likely Sam", but it is told not to guess otherwise. It returns the Summary, Decisions, Action items, Open questions and Minutes
    notes as Markdown.
 7. **Clean up.** `transcript.md` and `notes.md` are saved, the WAV files are deleted, and you get a
    notification. If any step fails the audio is kept so **Retry** can run steps 4–7 again.
@@ -181,7 +186,7 @@ Jordan asked whether Thursday is still realistic ...
 - **Map-reduce for long meetings.** Above ~160k characters (roughly 3 hours) for cloud models, or ~40k
   (roughly 45 minutes) for local Ollama models, which lose detail on long input much sooner, the
   transcript is split at speaker turns into parts. Each part gets its own notes, then one more request
-  combines them into the usual Summary / Decisions / Action items / Detailed notes. The same happens if a
+  combines them into the usual Summary / Decisions / Action items / Minutes. The same happens if a
   single-pass reply is cut off at the model's output limit (`max_tokens` / `length`). Progress shows
   "part 2 of 4" and "combining 4 parts".
 - **Fallback model.** Settings → AI notes → Fallback. When the main model still fails after its retries,
@@ -384,7 +389,8 @@ To test speaker names, join the same meeting from a phone and talk from there.
 - **Automatic:** turn on **Auto-record meetings**. Recording starts when you join a meeting and
   the notes are written when you leave. Pressing Stop mid-meeting stops it for that meeting.
 - When notes are ready the menu shows the name, the app, which model wrote the notes, a short
-  summary preview and **Open / Copy / Finder / New** buttons. Type a new name and press Return (or ✓)
+  summary preview and **Open / Copy / Finder / New** buttons. **Copy** puts the minutes on the clipboard,
+  ready to paste into Slack (right-click a recent meeting for **Copy All Notes**). Type a new name and press Return (or ✓)
   to rename; Esc or ✕ keeps the saved name.
 - **Not happy with the notes?** In the same card pick another model from the dropdown and press
   **Regenerate**: the notes are rewritten from the saved transcript (no new transcription). If it fails,

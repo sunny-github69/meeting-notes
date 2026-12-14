@@ -23,9 +23,14 @@ enum LLM {
     A checklist: "- [ ] task (owner, due date if mentioned)", or "None".
     ## Open questions
     Bullets, or "None".
-    ## Detailed notes
-    Long-form notes grouped by topic with ### sub-headings, in the order discussed. Keep the numbers, names, \
-    reasons and trade-offs that were mentioned.
+    ## Minutes
+    Minutes of meeting ready to paste into Slack, inside one ```text code block. First line: "MOM of " and \
+    the title. Then, in the order discussed, one plain line per project or workstream as its heading (no #, \
+    * or bold). Under each heading, one "• " bullet per update, as "Name: what they did, are doing next and \
+    any blocker", or the point itself when no one person owns it. Put details under the bullet they belong \
+    to as "    ◦ " sub-bullets: ticket IDs, dates, owners, open questions, who will follow up and how it \
+    was resolved. Keep every number, ticket ID, name and date that was mentioned. Short phrases, one line \
+    per bullet, no filler.
     """
 
     /// For long meetings (map step): notes for one part, to be combined later with `systemPrompt`.
@@ -35,8 +40,8 @@ enum LLM {
     mishearings from context but never invent facts. Keep speaker names exactly as given.
 
     In Markdown bullets, in the order discussed, cover: the topics and what was said about them; decisions; \
-    action items with owner and due date when mentioned; open questions; numbers, names, reasons and \
-    trade-offs. Be thorough but concise. No title and no overall summary.
+    action items with owner and due date when mentioned; open questions; numbers, ticket IDs, names, reasons \
+    and trade-offs. Say which project or workstream each point is about and whose update it is. Be thorough but concise. No title and no overall summary.
     """
 
     struct Reply {
