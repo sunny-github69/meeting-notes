@@ -270,8 +270,8 @@ struct DoneCard: View {
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            IconButton(icon: copied ? "checkmark" : "doc.on.doc", help: "Copy to clipboard") {
-                model.copyNotes(meeting)
+            IconButton(icon: copied ? "checkmark" : "doc.on.doc", help: "Copy minutes for Slack") {
+                model.copyMinutes(meeting)
                 copied = true
                 Task { @MainActor in try? await Task.sleep(nanoseconds: 1_500_000_000); copied = false }
             }
@@ -418,7 +418,8 @@ struct MeetingRow: View {
         .contextMenu {
             Button("Open") { NSWorkspace.shared.open(meeting.file) }
             Button("Rename…", action: startEditing)
-            Button("Copy to Clipboard") { model.copyNotes(meeting) }
+            Button("Copy Minutes for Slack") { model.copyMinutes(meeting) }
+            Button("Copy All Notes") { model.copyNotes(meeting) }
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([meeting.file]) }
             Divider()
             Button("Move to Trash", role: .destructive) { model.moveToTrash(meeting) }
