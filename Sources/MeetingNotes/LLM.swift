@@ -31,6 +31,9 @@ enum LLM {
     to as "    ◦ " sub-bullets: ticket IDs, dates, owners, open questions, who will follow up and how it \
     was resolved. Keep every number, ticket ID, name and date that was mentioned. Short phrases, one line \
     per bullet, no filler.
+    ## Detailed notes
+    Long-form notes grouped by topic with ### sub-headings, in the order discussed. Keep the numbers, names, \
+    reasons and trade-offs that were mentioned.
     """
 
     /// For long meetings (map step): notes for one part, to be combined later with `systemPrompt`.
