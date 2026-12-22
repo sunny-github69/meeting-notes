@@ -290,7 +290,7 @@ meeting-notes/
 ├── Resources/Info.plist     Bundle id, menu-bar-only app (no Dock icon), microphone prompt text
 ├── Resources/AppIcon.icns   App icon (regenerate with scripts/make_icon.py, needs Pillow)
 ├── scripts/build_app.sh     Builds a release binary, wraps it into MeetingNotes.app, signs it
-├── scripts/reinstall.sh     Quit, reset permissions, rebuild, install to /Applications and open
+├── scripts/reinstall.sh     Quit, reset permissions, rebuild, install to /Applications (no build copy left) and open
 ├── docs/                    Screenshots and the icon used in this README
 └── Sources/MeetingNotes/
     ├── MeetingNotesApp.swift   App entry point and the Settings window (General, AI notes, Transcription)
