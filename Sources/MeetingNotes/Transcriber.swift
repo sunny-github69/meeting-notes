@@ -46,7 +46,43 @@ enum Transcriber {
                         speaker: part.speaker, text: $0.text)
             }
         }
-        return segments.filter { !$0.text.isEmpty }.sorted { $0.start < $1.start }
+        return removeEcho(from: segments.filter { !$0.text.isEmpty }.sorted { $0.start < $1.start })
+    }
+
+    /// Without headphones the microphone also records the meeting coming out of the speakers, so every line
+    /// from the others would appear twice. A mic segment is dropped when (nearly) all its words are among
+    /// the words the meeting audio had within a few seconds of it; your own speech has no such match.
+    static func removeEcho(from segments: [Segment]) -> [Segment] {
+        let others = segments.filter { $0.speaker == Track.others }
+        return segments.filter { segment in
+            guard segment.speaker == Track.you else { return true }
+            let mine = words(in: segment.text)
+            guard mine.count >= 3 else { return true }  // too short to tell, keep it
+            var heard = Dictionary(
+                others.filter { $0.start <= segment.end + 4 && $0.end >= segment.start - 4 }
+                    .flatMap { words(in: $0.text) }.map { ($0, 1) },
+                uniquingKeysWith: +)
+            let matched = mine.filter { word in
+                guard let count = heard[word], count > 0 else { return false }
+                heard[word] = count - 1
+                return true
+            }.count
+            return Double(matched) / Double(mine.count) < 0.6
+        }
+    }
+
+    /// Words that carry meaning when comparing two transcriptions of the same speech.
+    private static let ignoredWords: Set<String> = [
+        "the", "and", "for", "that", "this", "with", "you", "are", "was", "but", "not", "have", "they", "what",
+        "there", "can", "will", "its", "all", "our", "one", "out", "get", "got", "how", "who", "when", "then",
+        "them", "their", "about", "because", "would", "could", "should", "from", "into", "over", "also", "any",
+        "some", "more", "very", "uhm", "hmm", "like", "yeah", "okay", "yep", "yes", "just", "well", "right",
+        "know", "mean",
+    ]
+
+    private static func words(in text: String) -> [String] {
+        text.lowercased().split { !($0.isLetter || $0.isNumber || $0 == "'") }
+            .map(String.init).filter { $0.count > 2 && !ignoredWords.contains($0) }
     }
 
     /// Each part's result is saved next to its WAV, so a retry after a failure resumes where it stopped
