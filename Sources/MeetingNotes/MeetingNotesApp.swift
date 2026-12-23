@@ -35,6 +35,7 @@ struct SettingsView: View {
 struct GeneralSettings: View {
     @AppStorage("autoDetectZoom") private var autoDetectZoom = false
     @AppStorage("detectSpeakers") private var detectSpeakers = true
+    @AppStorage("echoCancellation") private var echoCancellation = false
     @AppStorage("yourName") private var yourName = Prefs.defaultName
     @State private var launchAtLogin = LoginItem.isEnabled
     @State private var loginError: String?
@@ -54,6 +55,12 @@ struct GeneralSettings: View {
                 Toggle("Identify who is speaking from the meeting window", isOn: $detectSpeakers)
             } footer: {
                 Text("Use a grid/gallery layout and keep the meeting window (for Meet: its browser tab) on screen. Frames are analysed in memory about once a second and never saved. If the window is hidden, notes come from audio alone (\"Not recognised\") and detection resumes when it is back.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle("Echo cancellation for my microphone (experimental)", isOn: $echoCancellation)
+            } footer: {
+                Text("For calls without headphones: macOS removes the meeting audio your microphone picks up from the speakers. It can lower the volume of other apps during the call. If your own voice is missing or quiet in the transcript, turn it off. Applies from the next recording.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

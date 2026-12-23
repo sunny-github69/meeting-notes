@@ -222,10 +222,30 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
 
     private func startMicrophone() throws {
         let input = engine.inputNode
+        configureEchoCancellation(on: input)
+        let echoCancelled = input.isVoiceProcessingEnabled
         input.installTap(onBus: 0, bufferSize: 4096, format: input.outputFormat(forBus: 0)) { [mine] buffer, _ in
-            mine?.append(buffer)
+            // Voice processing may deliver several channels; the recording is mono, so take the first.
+            mine?.append(echoCancelled ? (buffer.firstChannel ?? buffer) : buffer)
         }
+        NSLog("Microphone: echo cancellation \(echoCancelled ? "on" : "off"), \(input.outputFormat(forBus: 0).channelCount) channel(s)")
         try engine.start()
+    }
+
+    /// macOS voice processing subtracts what the speakers play from the microphone signal (experimental,
+    /// off by default). It also ducks other apps' volume, so ducking is kept at the minimum. If it can't
+    /// start, the plain microphone is recorded.
+    private func configureEchoCancellation(on input: AVAudioInputNode) {
+        let wanted = Prefs.echoCancellation
+        do {
+            if input.isVoiceProcessingEnabled != wanted { try input.setVoiceProcessingEnabled(wanted) }
+            if wanted, #available(macOS 14.0, *) {
+                input.voiceProcessingOtherAudioDuckingConfiguration =
+                    AVAudioVoiceProcessingOtherAudioDuckingConfiguration(enableAdvancedDucking: false, duckingLevel: .min)
+            }
+        } catch {
+            NSLog("Echo cancellation unavailable, recording the plain microphone: \(error)")
+        }
     }
 
     func stream(_ stream: SCStream, didOutputSampleBuffer buffer: CMSampleBuffer, of type: SCStreamOutputType) {
@@ -242,5 +262,19 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {
         NSLog("Capture stopped: \(error)")
+    }
+}
+
+private extension AVAudioPCMBuffer {
+    /// The first channel as a mono copy, or nil when the buffer is already mono or not Float32.
+    var firstChannel: AVAudioPCMBuffer? {
+        guard format.channelCount > 1, let source = floatChannelData,
+              let monoFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: format.sampleRate,
+                                             channels: 1, interleaved: false),
+              let mono = AVAudioPCMBuffer(pcmFormat: monoFormat, frameCapacity: frameLength),
+              let target = mono.floatChannelData else { return nil }
+        memcpy(target[0], source[0], Int(frameLength) * MemoryLayout<Float>.size)
+        mono.frameLength = frameLength
+        return mono
     }
 }
