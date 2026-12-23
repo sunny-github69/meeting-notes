@@ -472,7 +472,11 @@ Meeting notes in `~/Documents/MeetingNotes` are left alone.
 - Meet and Teams record all system audio, so mute other audio during the call.
 - Join the meeting before pressing Start; with no meeting app detected, all system audio is recorded
   and speaker names are off.
-- Use headphones, otherwise meeting audio leaks into your mic and gets transcribed twice.
+- Use headphones. Without them the meeting audio leaks into your mic and is transcribed twice; the app
+  drops mic lines that repeat what the meeting audio said at the same time, but your own words spoken
+  over someone else can be dropped with them.
+- While someone shares their screen, Zoom shrinks the speaker tiles to a thin strip. Their border and
+  name label may be too small to read, so those lines can become `Not recognised`.
 - Speaker names come from OCR of the meeting UI and can lag by a line, or misread an unusual name.
 - The meeting window must be on the main display.
 

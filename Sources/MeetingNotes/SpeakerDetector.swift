@@ -68,13 +68,13 @@ final class SpeakerDetector {
         }
     }
 
-    /// The speaker timeline, and names seen on screen in at least two scans (fewer is likely noise).
+    /// The speaker timeline, and names seen on screen in at least three scans (fewer is likely noise).
     func finish() -> (samples: [Sample], participants: [String]) {
         queue.sync {
             visibilityTimer?.cancel()
             visibilityTimer = nil
             let speakers = Set(samples.map(\.name))
-            let seen = nameCounts.filter { $0.value >= 2 }.map(\.key)
+            let seen = nameCounts.filter { $0.value >= 3 }.map(\.key)
             return (samples, Array(speakers.union(seen)).sorted())
         }
     }
@@ -145,24 +145,38 @@ final class SpeakerDetector {
         guard let text = recognizeText(in: frame, region: label)
             .min(by: { $0.boundingBox.minY < $1.boundingBox.minY })?
             .topCandidates(1).first?.string else { return nil }
+        return cleanName(text)
+    }
+
+    /// Meeting-app buttons and labels that OCR reads next to real names.
+    private static let uiText: Set<String> = [
+        "mute", "unmute", "start video", "stop video", "share", "share screen", "chat", "participants",
+        "people", "leave", "end", "more", "reactions", "raise hand", "record", "recording", "view",
+        "gallery", "speaker", "security", "apps", "captions", "meeting details", "activities",
+        "present now", "host tools", "you", "camera", "mic", "rooms", "notes", "join", "settings",
+        "audio", "video", "meeting", "react", "us", "start ai notes", "start al notes", "ai companion",
+    ]
+
+    /// OCR text as a participant name, or nil for UI text, spoken captions ("Okay.") and the ALL-CAPS text
+    /// of slides and shared screens. Short capitals stay: they are initials ("KK"). A final full stop only
+    /// disqualifies a single word, because names end in "Jr." or "Ph.D.".
+    private static func cleanName(_ text: String) -> String? {
         let name = String(text.drop { !$0.isLetter }).trimmingCharacters(in: .whitespaces)  // drop mic icons
-        return (2...40).contains(name.count) ? name : nil
+        let words = name.split(separator: " ")
+        guard (2...40).contains(name.count), !uiText.contains(name.lowercased()),
+              !(words.count == 1 && name.last == ".") && !"?!,".contains(name.last!),
+              !words.contains(where: { $0.count > 3 && $0.allSatisfy { !$0.isLetter || $0.isUppercase } })
+        else { return nil }
+        return name
     }
 
     /// Short Title-Case lines in the meeting window that look like participant names.
     private static func nameLabels(in frame: CVPixelBuffer, region: CGRect) -> Set<String> {
-        let uiText: Set<String> = [
-            "mute", "unmute", "start video", "stop video", "share", "share screen", "chat", "participants",
-            "people", "leave", "end", "more", "reactions", "raise hand", "record", "recording", "view",
-            "gallery", "speaker", "security", "apps", "captions", "meeting details", "activities",
-            "present now", "host tools", "you", "camera", "mic", "rooms", "notes", "join", "settings",
-        ]
         let lines = recognizeText(in: frame, region: region).compactMap { $0.topCandidates(1).first?.string }
         return Set(lines.compactMap { line in
-            let name = String(line.drop { !$0.isLetter }).trimmingCharacters(in: .whitespaces)
+            guard let name = cleanName(line) else { return nil }
             let words = name.split(separator: " ")
-            guard (1...4).contains(words.count), (2...32).contains(name.count),
-                  !uiText.contains(name.lowercased()),
+            guard (1...4).contains(words.count), name.count <= 32,
                   words.allSatisfy({ word in
                       word.first?.isUppercase == true && word.allSatisfy { $0.isLetter || "'.-".contains($0) }
                   }) else { return nil }

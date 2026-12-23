@@ -46,7 +46,51 @@ enum Transcriber {
                         speaker: part.speaker, text: $0.text)
             }
         }
-        return segments.filter { !$0.text.isEmpty }.sorted { $0.start < $1.start }
+        return removeEcho(from: segments.filter { !$0.text.isEmpty }.sorted { $0.start < $1.start })
+    }
+
+    /// Without headphones the microphone also records the meeting coming out of the speakers, so every line
+    /// from the others would appear twice. A mic segment is dropped only when the meeting audio was speaking
+    /// during most of it (echo has the same timing; a reply after someone finishes does not) and nearly all
+    /// its words were heard there. A negation the meeting audio did not say ("should *not* deploy") keeps it.
+    static func removeEcho(from segments: [Segment]) -> [Segment] {
+        let others = segments.filter { $0.speaker == Track.others }
+        return segments.filter { segment in
+            guard segment.speaker == Track.you else { return true }
+            let mine = words(in: segment.text)
+            guard mine.count >= 3 else { return true }  // too short to tell, keep it
+            // The meeting audio around this segment, with a second of slack for the speaker-to-mic delay.
+            let near = others.filter { $0.start - 1 <= segment.end && $0.end + 1 >= segment.start }
+            let covered = near.reduce(0.0) { $0 + max(0, min($1.end + 1, segment.end) - max($1.start - 1, segment.start)) }
+            guard covered >= 0.5 * max(segment.end - segment.start, 0.5) else { return true }
+            var heard = Dictionary(near.flatMap { words(in: $0.text) }.map { ($0, 1) }, uniquingKeysWith: +)
+            let unmatched = mine.filter { word in
+                guard let count = heard[word], count > 0 else { return true }
+                heard[word] = count - 1
+                return false
+            }
+            guard !unmatched.contains(where: { negations.contains($0) }) else { return true }
+            return Double(mine.count - unmatched.count) / Double(mine.count) < 0.6
+        }
+    }
+
+    private static let negations: Set<String> = [
+        "no", "not", "never", "cannot", "don't", "dont", "doesn't", "isn't", "won't", "can't", "shouldn't",
+        "wasn't", "aren't", "didn't",
+    ]
+
+    /// Words that carry meaning when comparing two transcriptions of the same speech.
+    private static let ignoredWords: Set<String> = [
+        "the", "and", "for", "that", "this", "with", "you", "are", "was", "but", "have", "they", "what",
+        "there", "can", "will", "its", "all", "our", "one", "out", "get", "got", "how", "who", "when", "then",
+        "them", "their", "about", "because", "would", "could", "should", "from", "into", "over", "also", "any",
+        "some", "more", "very", "uhm", "hmm", "like", "yeah", "okay", "yep", "yes", "just", "well", "right",
+        "know", "mean",
+    ]
+
+    private static func words(in text: String) -> [String] {
+        text.lowercased().split { !($0.isLetter || $0.isNumber || $0 == "'") }
+            .map(String.init).filter { ($0.count > 2 || negations.contains($0)) && !ignoredWords.contains($0) }
     }
 
     /// Each part's result is saved next to its WAV, so a retry after a failure resumes where it stopped
