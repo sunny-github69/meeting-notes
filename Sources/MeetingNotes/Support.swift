@@ -88,6 +88,7 @@ enum Prefs {
 
     static var aiNotesEnabled: Bool { defaults.bool(forKey: "aiNotesEnabled") }
     static var detectSpeakers: Bool { defaults.bool(forKey: "detectSpeakers") }
+    static var echoCancellation: Bool { defaults.bool(forKey: "echoCancellation") }
     static var yourName: String {
         let name = defaults.string(forKey: "yourName")?.trimmingCharacters(in: .whitespaces) ?? ""
         return name.isEmpty ? defaultName : name

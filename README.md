@@ -368,7 +368,8 @@ Click the menu-bar icon, then the ⚙︎ button in the top-right corner of the p
   and the model list loads; pick a model. Keys are stored in the macOS Keychain, never in files.
   Turn AI notes off to save only the transcript.
 - **General**: *Launch at login*, *Auto-record when a Zoom, Meet or Teams call starts*, your name (used instead
-  of "You" in the transcript), and *Identify who is speaking*.
+  of "You" in the transcript), *Identify who is speaking*, and *Echo cancellation for my microphone
+  (experimental, off by default)*, for calls without headphones.
 - **Transcription**: local whisper.cpp (shows "Model found" if step 2 worked) or the OpenAI API, and the
   language: *English* (default, best for any accent) or *Auto-detect* (meetings in other languages).
 
@@ -475,6 +476,12 @@ Meeting notes in `~/Documents/MeetingNotes` are left alone.
 - Use headphones. Without them the meeting audio leaks into your mic and is transcribed twice; the app
   drops mic lines that repeat what the meeting audio said at the same time, but your own words spoken
   over someone else can be dropped with them.
+- **Echo cancellation (experimental).** Settings → General switches on macOS voice processing for the
+  microphone, which removes the meeting audio your mic hears from the speakers. It is untested on many
+  setups: it can lower other apps' volume during the call, needs a moment to settle at the start, and
+  may return several channels, of which only the first is recorded. If your voice is missing or quiet in
+  the transcript, turn it off and use headphones. `Console.app` → search "MeetingNotes" shows whether it
+  was on and how many channels the microphone had.
 - While someone shares their screen, Zoom shrinks the speaker tiles to a thin strip. Their border and
   name label may be too small to read, so those lines can become `Not recognised`.
 - Speaker names come from OCR of the meeting UI and can lag by a line, or misread an unusual name.
