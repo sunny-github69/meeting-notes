@@ -70,6 +70,9 @@ final class AppModel: ObservableObject {
 
     init() {
         Prefs.registerDefaults()
+        // `--self-test` must not resume saved meetings (that could send their audio to the AI provider),
+        // auto-record or post notifications.
+        guard SelfTest.reportPath() == nil else { return }
         Notifier.shared.setUp()
         refreshRecent()
         resumePendingJobs()

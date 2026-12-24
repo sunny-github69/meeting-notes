@@ -291,6 +291,7 @@ meeting-notes/
 ├── Resources/AppIcon.icns   App icon (regenerate with scripts/make_icon.py, needs Pillow)
 ├── scripts/build_app.sh     Builds a release binary, wraps it into MeetingNotes.app, signs it
 ├── scripts/reinstall.sh     Quit, reset permissions, rebuild, install to /Applications (no build copy left) and open
+├── scripts/self-test-echo.sh  Echo-cancellation self-test: no meeting needed, see "Tests"
 ├── docs/                    Screenshots and the icon used in this README
 ├── Tests/MeetingNotesTests  Unit tests (`swift test`): echo filter, name filter, transcript format, minutes
 ├── .github/workflows        CI: builds and runs the tests on every pull request
@@ -309,6 +310,7 @@ meeting-notes/
     ├── LLM.swift               Notes prompts; Anthropic API, OpenAI-compatible API (OpenAI, Gemini,
     │                           Mistral) and Ollama's local API; live model lists
     ├── Support.swift           Providers, preferences, Keychain, HTTP helper
+    ├── SelfTest.swift          `--self-test`: plays a sentence and measures the microphone echo (see "Tests")
     └── System.swift            Launch at login, macOS notifications
 ```
 
@@ -325,6 +327,22 @@ Unit tests cover the logic that doesn't need a meeting: removing the microphone 
 (including that a reply or a "should **not** deploy" is never dropped), filtering junk out of participant
 names, merging transcript lines, and cutting the Slack minutes out of `notes.md`. They use made-up names
 and sentences only. GitHub Actions runs `swift build` and `swift test` on every pull request.
+
+### Echo self-test (no meeting needed)
+
+```bash
+./scripts/reinstall.sh          # the installed app must be the current one
+./scripts/self-test-echo.sh     # add --no-voice to skip the step where you speak
+```
+
+The app plays a sentence through the speakers (use the speakers, not headphones, in a quiet room) and
+records the microphone and the system audio, once with echo cancellation off and once on. It prints how
+loud the microphone was relative to the meeting audio in both runs, how many words of the sentence
+Whisper finds in the microphone's transcript (if whisper.cpp is installed), and then asks you to say
+"hello" for three seconds after a beep, to confirm that your own voice is still recorded. The result is
+`PASS`, `FAIL` or `INCONCLUSIVE` (for example when the microphone could not hear the speakers), and the
+script's exit code is 0, 1 or 2. Your *Echo cancellation* setting is put back afterwards. It needs the
+Screen Recording and Microphone permissions, and nothing is saved or sent anywhere.
 
 ## Setting up on a new Mac
 
