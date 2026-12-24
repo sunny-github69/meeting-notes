@@ -22,12 +22,17 @@ final class WavWriterTests: XCTestCase {
         return buffer
     }
 
-    func testKeepsOneChunkWhileAudioIsContinuous() throws {
-        let writer = ChunkedWavWriter(dir: dir, name: "you", sessionStart: Date())
-        for _ in 0..<10 { writer.append(try buffer(seconds: 0.1, sampleRate: 48_000)) }
-        let chunks = writer.finish()
-        XCTAssertEqual(chunks.count, 1)
-        XCTAssertEqual(Double(try AVAudioFile(forReading: chunks[0].url).length) / 16_000, 1, accuracy: 0.05)
+    /// The converter may hold back the last few milliseconds, but losing a little in every buffer would shift
+    /// the timestamps further and further in a long meeting. So the loss must stay small after 30 s too.
+    func testContinuousAudioStaysInOneChunkAndDoesNotDrift() throws {
+        for sampleRate in [48_000.0, 44_100, 24_000] {
+            let writer = ChunkedWavWriter(dir: dir, name: "you-\(Int(sampleRate))", sessionStart: Date())
+            for _ in 0..<300 { writer.append(try buffer(seconds: 0.1, sampleRate: sampleRate)) }
+            let chunks = writer.finish()
+            XCTAssertEqual(chunks.count, 1)
+            let seconds = Double(try AVAudioFile(forReading: chunks[0].url).length) / 16_000
+            XCTAssertEqual(seconds, 30, accuracy: 0.2, "\(sampleRate) Hz")
+        }
     }
 
     func testAnInterruptionStartsANewChunkTimedByTheClock() throws {
