@@ -27,6 +27,7 @@ final class ChunkedWavWriter {
     private var converter: AVAudioConverter?
     private var framesInChunk: AVAudioFramePosition = 0
     private var chunks: [Chunk] = []
+    private var interrupted = false
 
     init(dir: URL, name: String, sessionStart: Date) {
         self.dir = dir
@@ -37,6 +38,15 @@ final class ChunkedWavWriter {
     func append(_ buffer: AVAudioPCMBuffer) {
         queue.async {
             do { try self.write(buffer) } catch { NSLog("Audio write failed: \(error)") }
+        }
+    }
+
+    /// Call when the audio source stopped for a while. The next buffer starts a new chunk timed by the
+    /// clock, so what was missed doesn't shift the timestamps of everything after it.
+    func interrupt() {
+        queue.async {
+            self.file = nil
+            self.interrupted = true
         }
     }
 
@@ -70,8 +80,9 @@ final class ChunkedWavWriter {
     }
 
     private func openChunk() throws {
-        let offset = chunks.last.map { $0.offset + Double(framesInChunk) / Self.sampleRate }
-            ?? Date().timeIntervalSince(sessionStart)
+        let continued = interrupted ? nil : chunks.last.map { $0.offset + Double(framesInChunk) / Self.sampleRate }
+        let offset = continued ?? Date().timeIntervalSince(sessionStart)
+        interrupted = false
         let url = dir.appendingPathComponent("\(name)-\(chunks.count).wav")
         file = try AVAudioFile(
             forWriting: url,
@@ -145,7 +156,11 @@ struct Recording: Codable {
 /// through AVAudioEngine. Everything stays on this Mac; no bot joins the call.
 final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
     private var stream: SCStream?
-    private let engine = AVAudioEngine()
+    private let microphoneQueue = DispatchQueue(label: "microphone")  // guards the microphone properties
+    private var microphone: AVAudioEngine?
+    private var microphoneObserver: NSObjectProtocol?
+    private(set) var microphoneRestarts = 0
+    private(set) var microphoneFormat = "not started"
     private var others: ChunkedWavWriter?
     private var mine: ChunkedWavWriter?
     private var detector: SpeakerDetector?
@@ -161,12 +176,14 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
         others = ChunkedWavWriter(dir: dir, name: "others", sessionStart: started)
         mine = ChunkedWavWriter(dir: dir, name: "you", sessionStart: started)
         try await startCapture(sessionStart: started, detectSpeakers: detectSpeakers, onSpeaker: onSpeaker)
-        try startMicrophone()
+        try microphoneQueue.sync {
+            microphoneRestarts = 0
+            try startMicrophone()
+        }
     }
 
     func stop() async -> Recording {
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
+        microphoneQueue.sync { stopMicrophone() }
         try? await stream?.stopCapture()
         stream = nil
         let detected = detector?.finish()
@@ -221,25 +238,63 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     private func startMicrophone() throws {
+        let engine = AVAudioEngine()
         let input = engine.inputNode
-        configureEchoCancellation(on: input)
+        // If the audio setup keeps changing under voice processing, go on with the plain microphone.
+        if Prefs.echoCancellation, microphoneRestarts < 5 { enableEchoCancellation(on: input) }
         let echoCancelled = input.isVoiceProcessingEnabled
-        input.installTap(onBus: 0, bufferSize: 4096, format: input.outputFormat(forBus: 0)) { [mine] buffer, _ in
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw AppError("No microphone found.") }
+        input.installTap(onBus: 0, bufferSize: 4096, format: format) { [mine] buffer, _ in
             // Voice processing may deliver several channels; the recording is mono, so take the first.
             mine?.append(echoCancelled ? (buffer.firstChannel ?? buffer) : buffer)
         }
-        NSLog("Microphone: echo cancellation \(echoCancelled ? "on" : "off"), \(input.outputFormat(forBus: 0).channelCount) channel(s)")
         try engine.start()
+
+        stopMicrophone()
+        microphone = engine
+        microphoneFormat = "\(Int(format.sampleRate)) Hz, \(format.channelCount) channel(s), echo cancellation \(echoCancelled ? "on" : "off")"
+        NSLog("Microphone: \(microphoneFormat)")
+        // The engine stops itself when the audio device or its format changes (headphones plugged in, another
+        // app reconfiguring it). The short delay lets a burst of changes settle.
+        microphoneObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
+        ) { [weak self, weak engine] _ in
+            self?.microphoneQueue.asyncAfter(deadline: .now() + 0.3) {
+                if let engine { self?.restartMicrophone(replacing: engine) }
+            }
+        }
+    }
+
+    private func stopMicrophone() {
+        if let microphoneObserver { NotificationCenter.default.removeObserver(microphoneObserver) }
+        microphoneObserver = nil
+        microphone?.inputNode.removeTap(onBus: 0)
+        microphone?.stop()
+        microphone = nil
+    }
+
+    /// Replaces a stopped engine with a new one, which picks up the new device and format. Does nothing when
+    /// the engine survived the change, was already replaced, or the recording has ended.
+    private func restartMicrophone(replacing old: AVAudioEngine) {
+        guard microphone === old, !old.isRunning else { return }
+        microphoneRestarts += 1
+        mine?.interrupt()
+        do {
+            try startMicrophone()
+        } catch {
+            NSLog("Microphone restart failed, trying again: \(error)")
+            microphoneQueue.asyncAfter(deadline: .now() + 2) { [weak self] in self?.restartMicrophone(replacing: old) }
+        }
     }
 
     /// macOS voice processing subtracts what the speakers play from the microphone signal (experimental,
     /// off by default). It also ducks other apps' volume, so ducking is kept at the minimum. If it can't
     /// start, the plain microphone is recorded.
-    private func configureEchoCancellation(on input: AVAudioInputNode) {
-        let wanted = Prefs.echoCancellation
+    private func enableEchoCancellation(on input: AVAudioInputNode) {
         do {
-            if input.isVoiceProcessingEnabled != wanted { try input.setVoiceProcessingEnabled(wanted) }
-            if wanted, #available(macOS 14.0, *) {
+            try input.setVoiceProcessingEnabled(true)
+            if #available(macOS 14.0, *) {
                 input.voiceProcessingOtherAudioDuckingConfiguration =
                     AVAudioVoiceProcessingOtherAudioDuckingConfiguration(enableAdvancedDucking: false, duckingLevel: .min)
             }

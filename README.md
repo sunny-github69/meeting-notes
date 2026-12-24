@@ -507,6 +507,8 @@ Meeting notes in `~/Documents/MeetingNotes` are left alone.
 - Use headphones. Without them the meeting audio leaks into your mic and is transcribed twice; the app
   drops mic lines that repeat what the meeting audio said at the same time, but your own words spoken
   over someone else can be dropped with them.
+- If the microphone changes during a call (headphones plugged in, for example), it is restarted within a
+  second or so; what you say in that moment is missed.
 - **Echo cancellation (experimental).** Settings → General switches on macOS voice processing for the
   microphone, which removes the meeting audio your mic hears from the speakers. It is untested on many
   setups: it can lower other apps' volume during the call, needs a moment to settle at the start, and
