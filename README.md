@@ -292,6 +292,8 @@ meeting-notes/
 ├── scripts/build_app.sh     Builds a release binary, wraps it into MeetingNotes.app, signs it
 ├── scripts/reinstall.sh     Quit, reset permissions, rebuild, install to /Applications (no build copy left) and open
 ├── docs/                    Screenshots and the icon used in this README
+├── Tests/MeetingNotesTests  Unit tests (`swift test`): echo filter, name filter, transcript format, minutes
+├── .github/workflows        CI: builds and runs the tests on every pull request
 └── Sources/MeetingNotes/
     ├── MeetingNotesApp.swift   App entry point and the Settings window (General, AI notes, Transcription)
     ├── MenuView.swift          Menu-bar popover: recording card, queue with progress ring, notes card, recent list
@@ -312,6 +314,17 @@ meeting-notes/
 
 Built with Apple frameworks only: SwiftUI, ScreenCaptureKit, AVFoundation, Vision, ServiceManagement,
 UserNotifications and Security (Keychain).
+
+## Tests
+
+```bash
+swift test
+```
+
+Unit tests cover the logic that doesn't need a meeting: removing the microphone echo from the transcript
+(including that a reply or a "should **not** deploy" is never dropped), filtering junk out of participant
+names, merging transcript lines, and cutting the Slack minutes out of `notes.md`. They use made-up names
+and sentences only. GitHub Actions runs `swift build` and `swift test` on every pull request.
 
 ## Setting up on a new Mac
 
