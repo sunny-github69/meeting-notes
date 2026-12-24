@@ -24,9 +24,9 @@ final class EchoFilterTests: XCTestCase {
 
     func testDropsEchoTranscribedWithDifferentSegmentBoundaries() {
         let result = micLines(
-            mic(0, 6, "I know that also there is one ticket where Nipun asked something on the explainability regarding the rounding"),
-            heard: [meeting(0, 3, "I know that also there is one ticket where Nipun asked"),
-                    meeting(3, 6, "something on the explainability regarding the rounding")])
+            mic(0, 6, "I think there is one ticket where Priya asked something about the export format regarding the date columns"),
+            heard: [meeting(0, 3, "I think there is one ticket where Priya asked"),
+                    meeting(3, 6, "something about the export format regarding the date columns")])
         XCTAssertEqual(result, [])
     }
 
