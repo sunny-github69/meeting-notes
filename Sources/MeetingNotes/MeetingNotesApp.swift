@@ -1,8 +1,19 @@
+import AppKit
 import SwiftUI
 
 @main
 struct MeetingNotesApp: App {
     @StateObject private var model = AppModel()
+
+    init() {
+        // `scripts/self-test-echo.sh` starts the app with --self-test; it quits when the test is done.
+        guard let report = SelfTest.reportPath() else { return }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_000_000_000)  // let the app finish launching
+            await SelfTest.run(reportPath: report)
+            NSApplication.shared.terminate(nil)
+        }
+    }
 
     var body: some Scene {
         MenuBarExtra {
