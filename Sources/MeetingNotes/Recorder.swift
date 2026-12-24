@@ -159,6 +159,7 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
     private let microphoneQueue = DispatchQueue(label: "microphone")  // guards the microphone properties
     private var microphone: AVAudioEngine?
     private var microphoneObserver: NSObjectProtocol?
+    private(set) var sessionStart = Date()  // chunk offsets count from here
     private(set) var microphoneRestarts = 0
     private(set) var microphoneFormat = "not started"
     private var others: ChunkedWavWriter?
@@ -172,6 +173,7 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
             throw AppError("Microphone access denied. Enable it in System Settings → Privacy & Security.")
         }
         let started = Date()
+        sessionStart = started
         self.app = app
         others = ChunkedWavWriter(dir: dir, name: "others", sessionStart: started)
         mine = ChunkedWavWriter(dir: dir, name: "you", sessionStart: started)
