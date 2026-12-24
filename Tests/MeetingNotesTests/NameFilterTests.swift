@@ -27,7 +27,7 @@ final class NameFilterTests: XCTestCase {
     }
 
     func testRejectsAllCapsSlideText() {
-        XCTAssertNil(SpeakerDetector.cleanName("ANNUAL AGGREGATE LIMIT"))
+        XCTAssertNil(SpeakerDetector.cleanName("QUARTERLY REVENUE SUMMARY"))
     }
 
     func testRejectsTooShort() {
