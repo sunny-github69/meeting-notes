@@ -160,7 +160,7 @@ final class SpeakerDetector {
     /// OCR text as a participant name, or nil for UI text, spoken captions ("Okay.") and the ALL-CAPS text
     /// of slides and shared screens. Short capitals stay: they are initials ("KK"). A final full stop only
     /// disqualifies a single word, because names end in "Jr." or "Ph.D.".
-    private static func cleanName(_ text: String) -> String? {
+    static func cleanName(_ text: String) -> String? {
         let name = String(text.drop { !$0.isLetter }).trimmingCharacters(in: .whitespaces)  // drop mic icons
         let words = name.split(separator: " ")
         guard (2...40).contains(name.count), !uiText.contains(name.lowercased()),

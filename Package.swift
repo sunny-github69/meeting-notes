@@ -4,5 +4,8 @@ import PackageDescription
 let package = Package(
     name: "MeetingNotes",
     platforms: [.macOS(.v13)],
-    targets: [.executableTarget(name: "MeetingNotes", path: "Sources/MeetingNotes")]
+    targets: [
+        .executableTarget(name: "MeetingNotes", path: "Sources/MeetingNotes"),
+        .testTarget(name: "MeetingNotesTests", dependencies: ["MeetingNotes"], path: "Tests/MeetingNotesTests"),
+    ]
 )

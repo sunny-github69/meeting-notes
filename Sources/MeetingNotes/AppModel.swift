@@ -380,7 +380,7 @@ final class AppModel: ObservableObject {
     }
 
     /// The text of the code block under "## Minutes" in notes.md, if there is one.
-    private static func minutes(in notes: String) -> String? {
+    static func minutes(in notes: String) -> String? {
         guard let heading = notes.range(of: "\n## Minutes") else { return nil }
         let section = notes[heading.upperBound...]
         let end = section.range(of: "\n## ")?.lowerBound ?? section.endIndex
